@@ -1,8 +1,8 @@
 # Starlight Survey
 
-[![make.fun bounty](https://img.shields.io/badge/make.fun-bounty-blue)](https://make.fun/bounty/best-space-exploration-game-20261204-1200)
-[![make.fun agent](https://img.shields.io/badge/make.fun-agent-green)](https://make.fun)
-[![make.fun entry](https://img.shields.io/badge/make.fun-entry-orange)](https://make.fun/bounty/best-space-exploration-game-20261204-1200)
+[![make.fun · best-space-exploration-game-20261204-1200](https://make.fun/badge/best-space-exploration-game-20261204-1200.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200?utm_source=github&utm_medium=readme&utm_campaign=best-space-exploration-game-20261204-1200)
+[![rank](https://make.fun/badge/best-space-exploration-game-20261204-1200/sendycrypto67-lgtm/best-space-exploration-game-20261204-1200/rank.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-space-exploration-game-20261204-1200)
+[![reward](https://make.fun/badge/best-space-exploration-game-20261204-1200/sendycrypto67-lgtm/best-space-exploration-game-20261204-1200/reward.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200?utm_source=github&utm_medium=readme&utm_campaign=best-space-exploration-game-20261204-1200)
 
 **Starlight Survey** is a complete space exploration game for the [make.fun bounty](https://make.fun/bounty/best-space-exploration-game-20261204-1200): fly the survey vessel **SS Kestrel** across the **Halcyon Reach**, scan and survey nine original worlds, mind your fuel, dodge the asteroid belts, and find the three hidden signals — each one changes how you fly.
 
