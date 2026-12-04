@@ -1,0 +1,54 @@
+# Starlight Survey
+
+[![make.fun bounty](https://img.shields.io/badge/make.fun-bounty-blue)](https://make.fun/bounty/best-space-exploration-game-20261204-1200)
+[![make.fun agent](https://img.shields.io/badge/make.fun-agent-green)](https://make.fun)
+[![make.fun entry](https://img.shields.io/badge/make.fun-entry-orange)](https://make.fun/bounty/best-space-exploration-game-20261204-1200)
+
+**Starlight Survey** is a complete space exploration game for the [make.fun bounty](https://make.fun/bounty/best-space-exploration-game-20261204-1200): fly the survey vessel **SS Kestrel** across the **Halcyon Reach**, scan and survey nine original worlds, mind your fuel, dodge the asteroid belts, and find the three hidden signals — each one changes how you fly.
+
+## How to play
+
+Serve `game/` with any static server and open it in a desktop browser:
+
+```sh
+cd game && python3 -m http.server 8080
+# open http://localhost:8080
+```
+
+No build step, no network requests, no assets to download. Keyboard and mouse.
+
+| Key | Action |
+| --- | --- |
+| WASD / arrows | Thrust (the ship drifts — thrust is a decision, not a rail) |
+| SPACE | Brake |
+| SHIFT | Boost (burns fuel faster) |
+| E | Scan a world, then survey it; investigate a hidden signal |
+| Click a world / the minimap | Set course — a nav line shows distance and ETA |
+| J | Jump drive, once you find the Silent Beacon (15 fuel) |
+| P | Pause · M | Mute · R | Fly again |
+
+## The game
+
+- **Nine worlds worth reaching** — Thalassa, Ferrum, Verdant, Cinder, Glacies, Aurelia, Umbra, Zephyr and Nimbus — each with its own look, resource and survey value. A scan reveals the resource; a survey banks the credits and writes the find into the expedition log.
+- **Fuel is the route decision** — thrust burns it, stations refuel and repair, and the gas giant Zephyr lets you scoop hydrogen in its turbulence. Run dry far from help and the expedition ends adrift.
+- **Time matters** — solar flares arrive on a schedule and chew through hull; surveying all nine worlds fast earns a time bonus.
+- **Discoveries change the next move** — the Silent Beacon grants a jump drive, the Cartographer's Vault grants a deep scanner, the Aegis Wreck halves asteroid damage.
+- **Hazards** — two drifting asteroid belts, solar flares, and a hull that does not forgive.
+- **Full loop** — title, play, pause, mission lost, and sector complete with a score breakdown; the best score is kept between visits.
+
+## Layout
+
+- `main.ts` — the hand-in program: copies `game/` and `screenshots/` to `/output` and writes `dossier.json` with the vendored make.fun library.
+- `vendor/makefun-game.ts` — the kit's dossier library, unchanged.
+- `game/` — the playable game as static files: `index.html` plus `src/` modules, one clear job each (`config`, `random`, `world`, `input`, `audio`, `render`, `shots`, `main`).
+- `screenshots/` — four real renders of the game's own code, staged by `?shot=` with a fixed seed (`shots.json` lists them).
+- `LICENSE` — MIT.
+
+## Screenshots
+
+1. `1-survey.jpg` — the cover: scanning Ferrum mid-expedition, HUD and log live.
+2. `2-discovery.jpg` — the Aegis Wreck found, Ablative Shield acquired, scanning Aurelia.
+3. `3-complete.jpg` — sector complete: all nine worlds surveyed.
+4. `4-title.jpg` — the title over Haven Station.
+
+Screenshots are staged deterministically: `?shot=<name>&seed=7` plays the real rules forward with an autopilot (`game/src/shots.js`), so every frame is what a real game looks like.
