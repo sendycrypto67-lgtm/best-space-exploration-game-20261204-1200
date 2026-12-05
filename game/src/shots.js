@@ -54,7 +54,9 @@ function pickGoal(state, opts, mode) {
     const s = nearestStationTo(state);
     return { x: s.x, y: s.y, speed: opts.speed, arrive: 120, kind: 'station' };
   }
-  if (mode === 'discovery') {
+  if (mode === 'discovery' && state.surveyedCount >= 1) {
+    // One world surveyed first, so the discovery frame already shows
+    // credits, cargo and survey progress — then hunt the hidden signal.
     let best = null;
     let bestD = Infinity;
     for (const a of state.anomalies) {
@@ -106,9 +108,9 @@ function autoStep(state, opts, mode) {
         const goal = pickGoal(state, opts, mode);
         input = goal ? autopilotInput(state, goal) : { tx: 0, ty: 0, brake: true, boost: false, scanPressed: false, jumpPressed: false };
       }
-    } else if (docked && (ship.fuel < 95 || ship.hull < 95)) {
-      // Sit at the station until topped up.
-      input = { tx: 0, ty: 0, brake: speed > 30, boost: false, scanPressed: false, jumpPressed: false };
+    } else if (docked && (ship.fuel < 95 || ship.hull < 95 || state.cargo.units > 0)) {
+      // Sit at the station until topped up; sell the hold while here.
+      input = { tx: 0, ty: 0, brake: speed > 30, boost: false, scanPressed: state.cargo.units > 0, jumpPressed: false };
     } else {
       const goal = pickGoal(state, opts, mode);
       input = goal ? autopilotInput(state, goal) : { tx: 0, ty: 0, brake: true, boost: false, scanPressed: false, jumpPressed: false };

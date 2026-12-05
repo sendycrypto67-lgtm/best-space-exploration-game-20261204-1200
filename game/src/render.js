@@ -3,7 +3,7 @@
 // painted from their own kind and seed, so each world reads as a place; the
 // HUD shows the fuel, hull, credits, survey count, mission clock, minimap and
 // the expedition log the judge's first criterion asks for.
-import { ANOMALY, FONT, PALETTE, SECTOR, SHIP, VIEW } from './config.js';
+import { ANOMALY, CARGO, FONT, PALETTE, SECTOR, SHIP, SUN, VIEW } from './config.js';
 import { STATUS_COMPLETE, STATUS_OVER, currentAction, navInfo } from './world.js';
 
 export const SCREEN_TITLE = 'title';
@@ -183,7 +183,50 @@ export function createRenderer(canvas) {
     context.restore();
   }
 
-  function drawPlanets(state) {
+  function drawSun(state, now) {
+    const x = SUN.x - cam.x;
+    const y = SUN.y - cam.y;
+    if (x < -SUN.r * 4 || x > VIEW.width + SUN.r * 4 || y < -SUN.r * 4 || y > VIEW.height + SUN.r * 4) return;
+    const flareBoost = state.flare.active ? 1.5 : 1;
+    const glow = context.createRadialGradient(x, y, SUN.r * 0.4, x, y, SUN.r * 3.2 * flareBoost);
+    glow.addColorStop(0, 'rgba(255,190,80,0.55)');
+    glow.addColorStop(0.35, 'rgba(255,140,50,0.18)');
+    glow.addColorStop(1, 'rgba(255,120,40,0)');
+    context.fillStyle = glow;
+    context.fillRect(x - SUN.r * 3.2, y - SUN.r * 3.2, SUN.r * 6.4, SUN.r * 6.4);
+    const core = context.createRadialGradient(x - SUN.r * 0.25, y - SUN.r * 0.3, SUN.r * 0.1, x, y, SUN.r);
+    core.addColorStop(0, '#fff3c4');
+    core.addColorStop(0.6, '#ffc44d');
+    core.addColorStop(1, '#e07b1f');
+    context.fillStyle = core;
+    context.beginPath();
+    context.arc(x, y, SUN.r, 0, TAU);
+    context.fill();
+    // Corona edge: the line the pilot must not cross.
+    context.strokeStyle = 'rgba(255,120,60,0.5)';
+    context.setLineDash([6, 10]);
+    context.lineWidth = 1.5;
+    context.beginPath();
+    context.arc(x, y, SUN.corona, 0, TAU);
+    context.stroke();
+    context.setLineDash([]);
+    text('SOL', x, y - SUN.r - 12, 13, '#ffd27f', 'center', '700');
+    if (state.inCorona) text('CORONA — HULL BURNING', x, y + SUN.r + 28, 13, PALETTE.danger, 'center', '800');
+  }
+
+  function drawOrbits(state) {
+    // Faint orbital paths around each world's home point, so the pilot can
+    // see where each world is headed next.
+    context.strokeStyle = 'rgba(130,170,230,0.10)';
+    context.lineWidth = 1;
+    for (const p of state.planets) {
+      context.beginPath();
+      context.arc(p.orbit.cx - cam.x, p.orbit.cy - cam.y, p.orbit.r, 0, TAU);
+      context.stroke();
+    }
+  }
+
+  function drawPlanets(state, bannerVisible) {
     for (const p of state.planets) {
       const x = p.x - cam.x;
       const y = p.y - cam.y;
@@ -227,14 +270,21 @@ export function createRenderer(canvas) {
         context.stroke();
         context.setLineDash([]);
       }
-      // Name, and what a scan found.
-      text(p.name, x, y - p.r - 26, 15, PALETTE.text, 'center', '700');
+      // Name, and what a scan found. A banner sits across the top centre,
+      // so a name that would hide behind it flips below the planet instead.
+      let nameY = y - p.r - 26;
+      let subY = y - p.r - 8;
+      if (bannerVisible && nameY > 52 && nameY < 140 && x > 300 && x < 980) {
+        nameY = y + p.r + 30;
+        subY = y + p.r + 48;
+      }
+      text(p.name, x, nameY, 15, PALETTE.text, 'center', '700');
       if (p.scanned && !p.surveyed) {
-        text(`${p.resource} · ${p.value} cr`, x, y - p.r - 8, 12, PALETTE.gold, 'center');
+        text(`${p.resource} · ${p.value} cr`, x, subY, 12, PALETTE.gold, 'center');
       } else if (p.surveyed) {
-        text(`✓ ${p.resource} surveyed`, x, y - p.r - 8, 12, PALETTE.gold, 'center');
+        text(`✓ ${p.resource} surveyed`, x, subY, 12, PALETTE.gold, 'center');
       } else if (state.upgrades.scanner) {
-        text(`${p.resource} · ${p.value} cr`, x, y - p.r - 8, 12, PALETTE.muted, 'center');
+        text(`${p.resource} · ${p.value} cr`, x, subY, 12, PALETTE.muted, 'center');
       }
       // Nav target bracket.
       if (state.nav && state.nav.label === p.name) {
@@ -424,7 +474,7 @@ export function createRenderer(canvas) {
 
   function drawHud(state, ui) {
     const ship = state.ship;
-    panel(16, 16, 300, 128);
+    panel(16, 16, 300, 148);
     text('SS KESTREL', 28, 38, 14, PALETTE.text, 'left', '800');
     text('HALCYON REACH', 28, 56, 11, PALETTE.muted, 'left');
     bar(28, 64, 180, 16, ship.fuel / 100, ship.fuel < 25 ? PALETTE.danger : PALETTE.fuel, `FUEL ${Math.ceil(ship.fuel)}`);
@@ -437,8 +487,11 @@ export function createRenderer(canvas) {
     if (state.upgrades.scanner) chips.push('DEEP SCAN');
     if (state.upgrades.shield) chips.push('AEGIS');
     if (chips.length > 0) text(chips.join('  ·  '), 220, 132, 11, '#b9a7ff', 'left', '700');
+    text(`CARGO ${state.cargo.units}/${CARGO.capacity}u`, 28, 152, 13, state.cargo.units >= CARGO.capacity ? PALETTE.gold : PALETTE.text, 'left', '700');
+    const flareIn = state.flare.active ? 'FLARE NOW' : `FLARE ${Math.max(0, Math.ceil(state.flare.nextAt - state.time))}s`;
+    text(flareIn, 220, 152, 12, state.flare.active || state.flare.warned ? PALETTE.danger : PALETTE.muted, 'left', '700');
     if (state.strandedTimer >= 0) {
-      text(`⚠ OUT OF FUEL — ${Math.ceil(state.strandedTimer)}s`, 28, 158, 13, PALETTE.danger, 'left', '800');
+      text(`⚠ OUT OF FUEL — ${Math.ceil(state.strandedTimer)}s`, 28, 178, 13, PALETTE.danger, 'left', '800');
     }
 
     drawMinimap(state);
@@ -536,7 +589,10 @@ export function createRenderer(canvas) {
     context.globalAlpha = alpha;
     const w = 640;
     panel(VIEW.width / 2 - w / 2, 64, w, 64);
-    text(ui.banner.title, VIEW.width / 2, 90, 19, PALETTE.gold, 'center', '800');
+    context.strokeStyle = PALETTE.gold;
+    context.lineWidth = 2;
+    context.strokeRect(VIEW.width / 2 - w / 2 + 1, 65, w - 2, 62);
+    text(`★  ${ui.banner.title}`, VIEW.width / 2, 90, 19, PALETTE.gold, 'center', '800');
     if (ui.banner.sub) text(ui.banner.sub, VIEW.width / 2, 114, 13, PALETTE.text, 'center');
     context.globalAlpha = 1;
   }
@@ -549,10 +605,12 @@ export function createRenderer(canvas) {
     const lines = [
       'WASD / arrows — thrust    SPACE — brake    SHIFT — boost',
       'E — scan a world, then survey it    Click a world — set course',
+      'Worlds drift on their orbits — routes change as you fly; mind the sun',
+      'Surveys fill your cargo hold — sell at Haven, or haul to Relay for +25%',
       'Refuel at stations, scoop hydrogen at Zephyr, dodge the belts',
       'Find the three hidden signals — each one changes how you fly',
     ];
-    lines.forEach((line, i) => text(line, VIEW.width / 2, 320 + i * 28, 15, PALETTE.log, 'center'));
+    lines.forEach((line, i) => text(line, VIEW.width / 2, 312 + i * 26, 15, PALETTE.log, 'center'));
     if (ui.best > 0) text(`BEST SCORE  ${ui.best}`, VIEW.width / 2, 460, 15, PALETTE.gold, 'center', '700');
     const blink = 0.6 + 0.4 * Math.sin(now / 300);
     context.globalAlpha = blink;
@@ -615,9 +673,11 @@ export function createRenderer(canvas) {
       context.setTransform(view.scale, 0, 0, view.scale, view.x, view.y);
       updateCamera(state, screen, now);
       drawBackground(state, now);
+      drawOrbits(state);
+      drawSun(state, now);
       drawAnomalies(state, now);
       drawStations(state);
-      drawPlanets(state);
+      drawPlanets(state, !!(ui.banner && now <= ui.banner.until));
       drawAsteroids(state);
       drawParticles(state);
       drawShip(state, now);

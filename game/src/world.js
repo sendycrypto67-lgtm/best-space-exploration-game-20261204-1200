@@ -3,8 +3,8 @@
 // anomalies, the asteroid belts, the solar flares, and the expedition log.
 // One fixed step at a time; rendering and input live in their own files.
 import {
-  ANOMALY, ASTEROID_HIT, BELTS, COMPLETE_TIME_BONUS, FLARE, GAS_GIANT,
-  PLANETS, SCAN, SECTOR, SHIP, STATION, STATIONS, ANOMALIES,
+  ANOMALY, ASTEROID_HIT, BELTS, CARGO, COMPLETE_TIME_BONUS, FLARE, GAS_GIANT,
+  ORBIT_R, PLANETS, SCAN, SECTOR, SHIP, STATION, STATIONS, SUN, SURVEY_EVENT, ANOMALIES,
 } from './config.js';
 import { createRandom } from './random.js';
 
@@ -33,14 +33,34 @@ export function createWorld(seed) {
     time: 0,
     status: STATUS_PLAYING,
     overReason: '',
+    rng: random,
     ship: {
-      x: 3600, y: 2150, vx: 0, vy: 0, angle: -Math.PI / 2,
+      x: 3600, y: 1850, vx: 0, vy: 0, angle: -Math.PI / 2,
       hull: SHIP.hull, fuel: SHIP.fuel, credits: 0,
       invuln: 0, thrusting: false, boosting: false,
     },
+    cargo: { units: 0, manifest: {} },
+    inCorona: false,
+    coronaWarned: false,
     upgrades: { jump: false, scanner: false, shield: false },
     jumpCooldown: 0,
-    planets: PLANETS.map((p) => ({ ...p, seed: random.int(1, 1e9), scanned: false, surveyed: false })),
+    // Worlds drift slowly around their home points, each on its own orbit,
+    // so the layout — and the best route — changes as you fly. The circle
+    // is small enough that no world ever leaves the sector, brushes a belt,
+    // or strands the ship chasing it out of reach.
+    planets: PLANETS.map((p) => {
+      const r = ORBIT_R[p.id] ?? ORBIT_R.default;
+      const angle = random.range(0, TAU);
+      return {
+        ...p,
+        x: p.x + Math.cos(angle) * r,
+        y: p.y + Math.sin(angle) * r,
+        seed: random.int(1, 1e9),
+        scanned: false,
+        surveyed: false,
+        orbit: { cx: p.x, cy: p.y, r, angle, speed: TAU / (240 + r * 0.3) },
+      };
+    }),
     stations: STATIONS.map((s) => ({ ...s })),
     anomalies: ANOMALIES.map((a) => ({ ...a, found: false })),
     asteroids: [],
@@ -164,6 +184,10 @@ export function currentAction(state) {
   const anom = nearestAnomaly(state);
   if (anom) return { label: `Investigate ${anom.anomaly.name}`, hint: 'E' };
   const dock = nearestStation(state);
+  if (dock && state.cargo.units > 0) {
+    const rate = dock.station.id === 'relay' ? CARGO.relayRate : CARGO.havenRate;
+    return { label: `Sell ${state.cargo.units}u cargo at ${dock.station.name} — ${state.cargo.units * rate} cr`, hint: 'E' };
+  }
   if (dock) return { label: `Docked at ${dock.station.name} — refuelling`, hint: '' };
   const zephyr = state.planets.find((p) => p.id === 'zephyr');
   if (zephyr && dist(state.ship.x, state.ship.y, zephyr.x, zephyr.y) - zephyr.r <= GAS_GIANT.scoopRange) {
@@ -183,6 +207,23 @@ export function worldStep(state, input, dt) {
   state.time += dt;
   if (state.jumpCooldown > 0) state.jumpCooldown -= dt;
   if (ship.invuln > 0) ship.invuln -= dt;
+
+  // --- the worlds drift on their orbits, and the sun's corona burns hull ---
+  for (const p of state.planets) {
+    p.orbit.angle += p.orbit.speed * dt;
+    p.x = p.orbit.cx + Math.cos(p.orbit.angle) * p.orbit.r;
+    p.y = p.orbit.cy + Math.sin(p.orbit.angle) * p.orbit.r;
+  }
+  state.inCorona = dist(ship.x, ship.y, SUN.x, SUN.y) < SUN.corona;
+  if (state.inCorona) {
+    ship.hull -= SUN.hullPerSec * dt;
+    if (!state.coronaWarned) {
+      state.coronaWarned = true;
+      addLog(state, 'Corona warning: too close to the sun — hull burning!');
+    }
+  } else {
+    state.coronaWarned = false;
+  }
 
   // --- solar flare schedule ---
   const flare = state.flare;
@@ -221,14 +262,18 @@ export function worldStep(state, input, dt) {
       ship.fuel = 0;
       if (state.strandedTimer < 0) state.strandedTimer = 6;
     }
-    // Exhaust particles trail behind the thrust.
+    // Exhaust particles trail behind the thrust, in two streams so the
+    // flame reads as a plume, not a single dot.
     const back = Math.atan2(input.ty, input.tx) + Math.PI;
-    state.particles.push({
-      x: ship.x + Math.cos(back) * 16, y: ship.y + Math.sin(back) * 16,
-      vx: Math.cos(back) * 90 + (Math.random() - 0.5) * 40,
-      vy: Math.sin(back) * 90 + (Math.random() - 0.5) * 40,
-      life: 0.5, maxLife: 0.5, size: 3.5, color: ship.boosting ? '#7fe7ff' : '#ffb347',
-    });
+    for (let i = 0; i < 2; i += 1) {
+      state.particles.push({
+        x: ship.x + Math.cos(back) * 16, y: ship.y + Math.sin(back) * 16,
+        vx: Math.cos(back) * (70 + i * 50) + (Math.random() - 0.5) * 50,
+        vy: Math.sin(back) * (70 + i * 50) + (Math.random() - 0.5) * 50,
+        life: 0.5 + i * 0.15, maxLife: 0.65, size: i === 0 ? 3.5 : 2.5,
+        color: ship.boosting ? (i === 0 ? '#7fe7ff' : '#d8f6ff') : (i === 0 ? '#ffb347' : '#ffe9a8'),
+      });
+    }
   }
   if (input.brake) {
     const damp = Math.max(0, 1 - SHIP.brake * dt);
@@ -306,7 +351,10 @@ export function worldStep(state, input, dt) {
   if (input.scanPressed && !state.scan) {
     const near = nearestPlanet(state);
     const anom = nearestAnomaly(state);
-    if (near && !near.planet.scanned) {
+    const dockedNow = nearestStation(state);
+    if (dockedNow && state.cargo.units > 0) {
+      sellCargo(state, dockedNow.station, events);
+    } else if (near && !near.planet.scanned) {
       state.scan = { kind: 'planet', id: near.planet.id, progress: 0, seconds: flare.active ? SCAN.flareSeconds : SCAN.seconds };
       events.push({ type: 'scan-start', planet: near.planet });
     } else if (near && near.planet.scanned && !near.planet.surveyed) {
@@ -396,10 +444,33 @@ export function worldStep(state, input, dt) {
 function surveyPlanet(state, planet, events) {
   planet.surveyed = true;
   state.surveyedCount += 1;
-  state.ship.credits += planet.value;
+  // Every survey rolls once on the seeded source: a rich vein pays half the
+  // world's value again, rough terrain costs hull (never fatal).
+  let gained = planet.value;
+  let extra = '';
+  const roll = state.rng.next();
+  if (roll < SURVEY_EVENT.richChance) {
+    const bonus = Math.floor(planet.value / 2);
+    gained += bonus;
+    extra = ` Rich vein! +${bonus} cr bonus.`;
+  } else if (roll < SURVEY_EVENT.richChance + SURVEY_EVENT.roughChance && state.ship.hull > SURVEY_EVENT.minHullForRough) {
+    state.ship.hull -= SURVEY_EVENT.roughHull;
+    extra = ` Rough terrain — drones damaged, hull -${SURVEY_EVENT.roughHull}.`;
+  }
+  state.ship.credits += gained;
+  // The hold fills with the world's resource; sell it at a station.
+  const units = Math.round(planet.value / 80);
+  let cargoNote = '';
+  if (state.cargo.units + units > CARGO.capacity) {
+    cargoNote = ' Cargo hold full — load left behind.';
+  } else {
+    state.cargo.units += units;
+    state.cargo.manifest[planet.resource] = (state.cargo.manifest[planet.resource] || 0) + units;
+    cargoNote = ` +${units}u cargo.`;
+  }
   spawnParticles(state, planet.x, planet.y, 18, '#7fe7ff', 200, 0.8, 4);
   events.push({ type: 'surveyed', planet });
-  addLog(state, `Surveyed ${planet.name} — ${planet.resource} secured, +${planet.value} cr.`);
+  addLog(state, `Surveyed ${planet.name} — ${planet.resource} secured, +${gained} cr.${cargoNote}${extra}`);
   if (state.surveyedCount >= state.planets.length) {
     state.status = STATUS_COMPLETE;
     const bonus = Math.max(0, COMPLETE_TIME_BONUS - Math.floor(state.time));
@@ -407,6 +478,18 @@ function surveyPlanet(state, planet, events) {
     events.push({ type: 'complete', bonus });
     addLog(state, `SECTOR COMPLETE — all 9 worlds surveyed. Time bonus +${bonus}.`);
   }
+}
+
+/** Sell the whole hold at a station: Haven pays base, Relay pays +25%. */
+function sellCargo(state, station, events) {
+  const rate = station.id === 'relay' ? CARGO.relayRate : CARGO.havenRate;
+  const units = state.cargo.units;
+  const total = units * rate;
+  state.ship.credits += total;
+  state.cargo = { units: 0, manifest: {} };
+  spawnParticles(state, state.ship.x, state.ship.y, 12, '#f2c94c', 160, 0.6, 3.5);
+  events.push({ type: 'sold', station, units, total });
+  addLog(state, `Sold ${units}u cargo at ${station.name} — +${total} cr${station.id === 'relay' ? ' (Relay premium +25%)' : ''}.`);
 }
 
 function discoverAnomaly(state, anomaly, events) {

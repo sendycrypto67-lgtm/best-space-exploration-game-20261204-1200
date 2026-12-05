@@ -36,6 +36,22 @@ export const STATION = { dockRange: 230, refuelPerSec: 26, repairPerSec: 2 };
 
 export const GAS_GIANT = { scoopRange: 360, scoopPerSec: 9 };
 
+/** The star the nine worlds orbit, slowly: its corona burns hull. */
+export const SUN = { x: 3600, y: 2400, r: 150, corona: 320, hullPerSec: 2 };
+
+/** How far a world drifts from its home point on its slow orbit. Nimbus and
+ * Aurelia keep a tighter circle so they never brush a belt or the corona. */
+export const ORBIT_R = { default: 200, nimbus: 120, aurelia: 150 };
+
+/** Cargo: surveying a world fills the hold with its resource. Stations buy
+ * it — Haven pays the base rate, far-off Relay Outpost pays +25%. Selling is
+ * a choice (E while docked), not automatic, so the route matters. */
+export const CARGO = { capacity: 16, havenRate: 12, relayRate: 15 };
+
+/** Survey luck, rolled on the seeded random source: a rich vein pays half
+ * the world's value again; rough terrain costs 8 hull (never fatal). */
+export const SURVEY_EVENT = { richChance: 0.25, roughChance: 0.15, roughHull: 8, minHullForRough: 15 };
+
 export const ANOMALY = { detectRange: 900, interactRange: 230 };
 
 /** Solar flare schedule: first warning at 100 s, then a flare every 110 s. */

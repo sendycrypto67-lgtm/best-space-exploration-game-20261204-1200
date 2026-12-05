@@ -94,6 +94,7 @@ export function createAudio() {
     scanStart() { tone(880, 0.25, 'sine', 0.18, 1320); },
     scanned() { tone(660, 0.35, 'sine', 0.2, 990); tone(990, 0.4, 'sine', 0.15, 1320); },
     surveyed() { tone(523, 0.18, 'triangle', 0.22); setTimeout(() => tone(784, 0.3, 'triangle', 0.22), 110); },
+    sold() { tone(1046, 0.15, 'triangle', 0.2); setTimeout(() => tone(1318, 0.25, 'triangle', 0.2), 90); },
     discovery() {
       [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.45, 'sine', 0.2), i * 120));
     },

@@ -97,6 +97,7 @@ function runGame() {
       if (e.type === 'scan-start') audio.scanStart();
       else if (e.type === 'scanned') { audio.scanned(); announce(`Scanned ${e.planet.name}: ${e.planet.resource}.`); }
       else if (e.type === 'surveyed') { audio.surveyed(); announce(`Surveyed ${e.planet.name}. ${world.surveyedCount} of 9.`); }
+      else if (e.type === 'sold') { audio.sold(); announce(`Sold ${e.units}u cargo at ${e.station.name} for ${e.total} credits.`); }
       else if (e.type === 'discovery') {
         audio.discovery();
         showBanner(`DISCOVERY — ${e.anomaly.name}`, `${e.anomaly.upgradeName} acquired! ${e.anomaly.upgradeText}`);
